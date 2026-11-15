@@ -102,6 +102,7 @@ h3 { font-size: 32px; font-weight: 600; line-height: 1.2; }
 .fecho .cartao .txt { color: #F4F1EA; }
 .fecho .limites { font-size: 26px; line-height: 1.4; color: #0B1026; margin-top: 36px; }
 .fecho .pagina { color: #0B1026; }
+.lista { font-size: 26px; line-height: 1.4; color: #F4F1EA; padding-left: 32px; }
 
 /* entrada suave */
 @keyframes surgir { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }

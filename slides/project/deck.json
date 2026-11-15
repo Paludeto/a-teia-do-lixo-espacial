@@ -5,12 +5,12 @@
   "format": {"v": 1, "shared": ["project/deck.css"]},
   "title": "A Teia do Lixo Espacial — Apresentação Final",
   "cover": "capa",
-  "order": ["capa", "objetivo", "rede", "abordagem", "paciente-zero", "comunidades", "robustez", "fragmentacao", "cascata", "assortatividade", "conclusao"],
+  "order": ["capa", "objetivo", "rede", "abordagem", "paciente-zero", "comunidades", "robustez", "fragmentacao", "cascata", "assortatividade", "discussao", "conclusao"],
   "sections": {
-    "abertura": {"description": "Objetivo do trabalho e a rede de proximidade orbital construída.", "start": "capa"},
-    "metodo": {"description": "Como os dados foram coletados e as arestas calculadas.", "start": "abordagem"},
-    "resultados": {"description": "Centralidades, comunidades, robustez, fragmentação, cascata e assortatividade.", "start": "paciente-zero"},
-    "fecho": {"description": "Conclusões e limitações.", "start": "conclusao"}
+    "introducao": {"description": "Introdução: a Síndrome de Kessler e as quatro perguntas de pesquisa.", "start": "capa"},
+    "metodologia": {"description": "Metodologia: definição da rede, coleta dos dados e cálculo das arestas.", "start": "rede"},
+    "resultados": {"description": "Resultados e discussão: centralidades, comunidades, percolação, fragmentação, cascata, assortatividade e síntese.", "start": "paciente-zero"},
+    "conclusao": {"description": "Conclusão, incluindo as limitações do estudo.", "start": "conclusao"}
   },
   "faces": {
     "space-grotesk": {"family": "Space Grotesk", "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"},
