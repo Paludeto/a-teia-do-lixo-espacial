@@ -13,7 +13,6 @@ distância mínima entre eles, numa janela de 24 h, fica abaixo de Δd = 5 km; o
 | Arquivo | O que é |
 |---|---|
 | `relatorio.ipynb` / `relatorio.html` | Relatório escrito (introdução, rede, metodologia, resultados, conclusão), já executado |
-| `slides/apresentacao.html` | Slides da apresentação final; abre em qualquer navegador (setas para navegar, imprimir para gerar PDF) |
 | `figures/` | Figuras do relatório em PNG (para os slides) e `rede_paciente_zero.html` (rede interativa, pyvis) |
 | `data/processed/nos.csv` | Nós com elementos orbitais e metadados |
 | `data/processed/conjuncoes.csv` | Todos os pares com `d_min < 10 km` (distância, instante e velocidade relativa) |
@@ -51,14 +50,8 @@ estudo com dados atuais, apague `data/raw` e `data/processed` e ajuste `EPOCA_RE
 
 ## Slides
 
-Os slides foram criados como um deck (artifact) do Claude. As fontes editáveis estão em
+Os slides foram criados como um deck (artifact) do Claude. As fontes do deck estão em
 `slides/project/`: `deck.json` (ordem e título), `deck.css` (estilo compartilhado) e um
 arquivo HTML por slide em `slides/project/slides/`, com as notas do apresentador em `<aside>`.
-
-Para editar fora do Claude, altere esses arquivos e gere de novo a versão autônoma:
-
-```bash
-.venv\Scripts\python slides\montar.py
-```
-
-O script troca as referências internas do artifact (`/_blob/<id>`) pelas figuras de `figures/`.
+As figuras são referenciadas por ids internos do artifact (`/_blob/<id>`) e correspondem aos
+PNGs de `figures/`.
