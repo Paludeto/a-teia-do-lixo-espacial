@@ -157,16 +157,12 @@ props = pd.Series({
 })
 display(props.to_frame("valor").style.format("{:,.3f}"))
 
-fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
+fig, ax = plt.subplots(figsize=(6.5, 4.2))
 ks = np.arange(1, graus.max() + 1)
-ax[0].loglog(ks, [(graus >= k).mean() for k in ks], "o", ms=4, color="#222", label="Rede orbital")
-ax[0].loglog(ks, stats.poisson.sf(ks - 1, k_med), "--", color="#999", label=f"Poisson (⟨k⟩ = {k_med:.2f})")
-ax[0].set(xlabel="Grau k", ylabel="P(K ≥ k)", ylim=(2e-5, 1.5), title="Distribuição de grau (CCDF)")
-ax[0].legend(frameon=False)
-ax[1].hist(arestas.v_rel, bins=60, color="#2a78d6", alpha=0.85)
-ax[1].axvline(arestas.v_rel.median(), color="#222", ls="--", lw=1)
-ax[1].set(xlabel="Velocidade relativa no ponto de maior aproximação (km/s)", ylabel="Arestas",
-          title="Velocidade relativa das conjunções")
+ax.loglog(ks, [(graus >= k).mean() for k in ks], "o", ms=4, color="#222", label="Rede orbital")
+ax.loglog(ks, stats.poisson.sf(ks - 1, k_med), "--", color="#999", label=f"Poisson (⟨k⟩ = {k_med:.2f})")
+ax.set(xlabel="Grau k", ylabel="P(K ≥ k)", ylim=(2e-5, 1.5), title="Distribuição de grau (CCDF)")
+ax.legend(frameon=False)
 fig.tight_layout(); fig.savefig(FIG / "02_propriedades.png", dpi=160); plt.show()
 print(f"Velocidade relativa mediana: {arestas.v_rel.median():.1f} km/s "
       f"| arestas acima de 10 km/s: {100 * (arestas.v_rel > 10).mean():.0f}%")
@@ -188,17 +184,7 @@ for d in np.arange(0.25, 10.01, 0.25):
     sens.append((d, k, maior_componente(vi[m], vj[m]), fracao_gigante_er(k)))
 sens = pd.DataFrame(sens, columns=["delta_d", "k_medio", "S", "S_ER"])
 d_critico = np.interp(1.0, sens.k_medio, sens.delta_d)
-
-fig, ax = plt.subplots(figsize=(7, 4))
-ax.plot(sens.delta_d, sens.S, "o-", ms=3, color="#222", label="Rede orbital")
-ax.plot(sens.delta_d, sens.S_ER, "--", color="#999", label="Erdős–Rényi com o mesmo ⟨k⟩")
-ax.axvline(d_critico, color="#e4572e", lw=1, ls=":")
-ax.text(d_critico + 0.15, 0.02, f"⟨k⟩ = 1 em Δd ≈ {d_critico:.1f} km", color="#e4572e")
-ax.axvline(DELTA_D, color="#2a78d6", lw=1)
-ax.set(xlabel="Limiar Δd (km)", ylabel="Fração dos nós na componente gigante (S)",
-       title="Surgimento da componente gigante")
-ax.legend(frameon=False, loc="center right")
-fig.tight_layout(); fig.savefig(FIG / "03_limiar.png", dpi=160); plt.show()
+print(f"⟨k⟩ = 1 em Δd ≈ {d_critico:.1f} km")
 display(sens[sens.delta_d.isin([1, 2, 3, 5, 10])].set_index("delta_d"))
 
 # %% [markdown]
@@ -505,27 +491,23 @@ hits = np.array([(hv.d_min < d).sum() for d in ds]) / K_B
 A_fit = np.sum(hits * ds ** 2) / np.sum(ds ** 4)            # mínimos quadrados
 d_crit = lambda k: 1 / np.sqrt(A_fit * k)                    # R = k·A·d² = 1
 
-fig, ax = plt.subplots(1, 3, figsize=(15, 4.2))
-ax[0].loglog(ds, hits, "o", ms=4, color="#222", label="Simulação (1ª geração)")
-ax[0].loglog(ds, A_fit * ds ** 2, "--", color="#e4572e", label=f"A·d², A = {A_fit:.2f} km⁻²·dia⁻¹")
-ax[0].set(xlabel="Raio de impacto d_hit (km)", ylabel="Impactos por fragmento por dia",
-          title="Taxa de impactos × raio de impacto")
-ax[0].set_xticks([0.3, 0.5, 1, 2, 5], ["0,3", "0,5", "1", "2", "5"]); ax[0].minorticks_off()
-ax[0].legend(frameon=False)
+print(f"Taxa ajustada: A = {A_fit:.2f} impactos por fragmento por km² por dia")
+
+fig, ax = plt.subplots(1, 2, figsize=(12, 4.4))
 kk = np.logspace(1, 3.5, 50)
-ax[1].loglog(kk, d_crit(kk), color="#222")
-ax[1].fill_between(kk, d_crit(kk), 10, color="#e4572e", alpha=0.15)
-ax[1].fill_between(kk, 0.01, d_crit(kk), color="#2a78d6", alpha=0.12)
-ax[1].text(300, 1.5, "supercrítico (R > 1)\ncascata cresce", color="#b23c1d", ha="center")
-ax[1].text(40, 0.06, "subcrítico (R < 1)\ncascata se extingue", color="#1f5aa3", ha="center")
-ax[1].set(xlabel="Fragmentos por ruptura (k)", ylabel="Raio de impacto crítico (km)", ylim=(0.02, 6),
+ax[0].loglog(kk, d_crit(kk), color="#222")
+ax[0].fill_between(kk, d_crit(kk), 10, color="#e4572e", alpha=0.15)
+ax[0].fill_between(kk, 0.01, d_crit(kk), color="#2a78d6", alpha=0.12)
+ax[0].text(300, 1.5, "supercrítico (R > 1)\ncascata cresce", color="#b23c1d", ha="center")
+ax[0].text(40, 0.06, "subcrítico (R < 1)\ncascata se extingue", color="#1f5aa3", ha="center")
+ax[0].set(xlabel="Fragmentos por ruptura (k)", ylabel="Raio de impacto crítico (km)", ylim=(0.02, 6),
           title="Fronteira crítica R = k·A·d² = 1")
 for d in D_HITS:
     s = casc[casc.d_hit == d]
-    ax[2].plot(np.r_[0, s.geracao], np.r_[1, s.destruidos_acum], "o-", label=f"d_hit = {d} km (R₁ = {s.R.iloc[0]:.1f})")
-ax[2].set(xlabel="Geração (dias após a ruptura inicial)", ylabel="Objetos destruídos (acumulado)", yscale="log",
+    ax[1].plot(np.r_[0, s.geracao], np.r_[1, s.destruidos_acum], "o-", label=f"d_hit = {d} km (R₁ = {s.R.iloc[0]:.1f})")
+ax[1].set(xlabel="Geração (dias após a ruptura inicial)", ylabel="Objetos destruídos (acumulado)", yscale="log",
           title=f"Cascata a partir de {nos.nome[PZ]} (k = {K_C})")
-ax[2].legend(frameon=False, loc="lower right")
+ax[1].legend(frameon=False, loc="upper left")
 fig.tight_layout(); fig.savefig(FIG / "08_cascata.png", dpi=160); plt.show()
 
 display(casc.style.format({"R": "{:.2f}", "d_hit": "{:.1f}"}))
