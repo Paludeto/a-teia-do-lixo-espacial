@@ -108,7 +108,7 @@ print(f"Nós: {N:,} | Arestas: {L:,} | pares co-orbitais descartados: "
 # %%
 comp = nos.groupby("classe").agg(objetos=("norad", "size"), alt_mediana_km=("altitude_km", "median")).loc[CLASSES]
 comp["%"] = 100 * comp.objetos / N
-display(comp)
+display(comp.style.format({"alt_mediana_km": "{:.0f}", "%": "{:.1f}"}))
 
 fig, ax = plt.subplots(1, 2, figsize=(13, 4.2))
 ax[0].hist([nos.altitude_km[nos.classe == c] for c in CLASSES], bins=np.arange(150, 2001, 25),
@@ -145,13 +145,13 @@ dist = np.concatenate([list(nx.single_source_shortest_path_length(GC, s).values(
 dist = dist[dist > 0]
 
 props = pd.Series({
-    "Nós (N)": N, "Arestas (L)": L, "Grau médio <k>": k_med, "Grau máximo": graus.max(),
+    "Nós (N)": N, "Arestas (L)": L, "Grau médio ⟨k⟩": k_med, "Grau máximo": graus.max(),
     "Variância/média do grau (Poisson = 1)": graus.var() / k_med,
     "Nós isolados (%)": 100 * (graus == 0).mean(),
     "Componente gigante (% dos nós)": 100 * len(comps[0]) / N,
     "  ... prevista por Erdős–Rényi (%)": 100 * fracao_gigante_er(k_med),
     "Distância média na comp. gigante": dist.mean(),
-    "  ... ln N / ln <k> (aleatória)": np.log(N) / np.log(k_med),
+    "  ... ln N / ln ⟨k⟩ (aleatória)": np.log(N) / np.log(k_med),
     "Diâmetro aproximado": dist.max(),
     "Clustering médio": nx.average_clustering(G),
 })
@@ -510,6 +510,7 @@ ax[0].loglog(ds, hits, "o", ms=4, color="#222", label="Simulação (1ª geraçã
 ax[0].loglog(ds, A_fit * ds ** 2, "--", color="#e4572e", label=f"A·d², A = {A_fit:.2f} km⁻²·dia⁻¹")
 ax[0].set(xlabel="Raio de impacto d_hit (km)", ylabel="Impactos por fragmento por dia",
           title="Taxa de impactos × raio de impacto")
+ax[0].set_xticks([0.3, 0.5, 1, 2, 5], ["0,3", "0,5", "1", "2", "5"]); ax[0].minorticks_off()
 ax[0].legend(frameon=False)
 kk = np.logspace(1, 3.5, 50)
 ax[1].loglog(kk, d_crit(kk), color="#222")
