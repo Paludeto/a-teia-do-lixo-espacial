@@ -13,8 +13,9 @@ distância mínima entre eles, numa janela de 24 h, fica abaixo de Δd = 5 km; o
 | Arquivo | O que é |
 |---|---|
 | `relatorio.pdf` | Relatório escrito (introdução, rede, metodologia, resultados, conclusão), sem o código |
-| `relatorio.ipynb` / `relatorio.html` | O mesmo relatório com o código, já executado |
-| `figures/` | Figuras do relatório em PNG (para os slides) e `rede_paciente_zero.html` (rede interativa, pyvis) |
+| `relatorio.ipynb` | O mesmo relatório com o código, já executado |
+| `slides/` | Apresentação final em PDF e PPTX, e as notas do apresentador |
+| `figures/` | Figuras do relatório em PNG e `rede_paciente_zero.html` (rede interativa, pyvis) |
 | `data/processed/nos.csv` | Nós com elementos orbitais e metadados |
 | `data/processed/conjuncoes.csv` | Todos os pares com `d_min < 10 km` (distância, instante e velocidade relativa) |
 | `data/processed/nos_metricas.csv` | Nós + centralidades + comunidade de Louvain |
@@ -29,8 +30,6 @@ python -m venv .venv
 .venv\Scripts\python src\construir_rede.py     # coleta (com cache) + propagação SGP4 + triagem (~2 min)
 .venv\Scripts\python src\gerar_notebook.py     # monta relatorio.ipynb a partir de src/relatorio_celulas.py
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute relatorio.ipynb --output relatorio.ipynb --ExecutePreprocessor.timeout=3600
-.venv\Scripts\python -m jupyter nbconvert --to html relatorio.ipynb
-.venv\Scripts\python -m jupyter nbconvert --to html --no-input relatorio.ipynb --output relatorio_pdf   # imprimir em PDF pelo navegador
 ```
 
 Os dados brutos do CelesTrak ficam em `data/raw` e **não são baixados de novo** se já existirem
@@ -52,8 +51,8 @@ estudo com dados atuais, apague `data/raw` e `data/processed` e ajuste `EPOCA_RE
 
 ## Slides
 
-Os slides foram criados como um deck (artifact) do Claude. As fontes do deck estão em
-`slides/project/`: `deck.json` (ordem e título), `deck.css` (estilo compartilhado) e um
-arquivo HTML por slide em `slides/project/slides/`, com as notas do apresentador em `<aside>`.
-As figuras são referenciadas por ids internos do artifact (`/_blob/<id>`) e correspondem aos
-PNGs de `figures/`.
+A apresentação está em `slides/` em PDF e PPTX, já com as figuras atuais. Ela foi criada como
+um deck (artifact) do Claude, cujas fontes estão em `slides/project/`: `deck.json` (ordem e
+título), `deck.css` (estilo compartilhado) e um arquivo HTML por slide, com as notas do
+apresentador em `<aside>`. Essas fontes referenciam as figuras por ids internos do artifact
+(`/_blob/<id>`), que ainda apontam para a versão anterior de cinco figuras.

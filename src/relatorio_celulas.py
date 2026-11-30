@@ -231,8 +231,8 @@ base = np.zeros(3)
 for c in CLASSES:
     ax[0].bar(comp_top.columns, 100 * comp_top.loc[c], bottom=base, color=CORES[c], label=c)
     base += 100 * comp_top.loc[c].to_numpy()
-ax[0].set(ylabel="% dos objetos", title="Quem são os hubs?"); ax[0].grid(False)
-ax[0].legend(frameon=False, fontsize=8)
+ax[0].set(ylabel="% dos objetos", title="Quem são os hubs?", ylim=(0, 125), yticks=range(0, 101, 20)); ax[0].grid(False)
+ax[0].legend(frameon=False, fontsize=8, ncol=2, loc="upper center")
 
 faixas = np.arange(250, 1601, 25)
 porf = tab.groupby(pd.cut(tab.altitude_km, faixas, labels=faixas[:-1]), observed=False).grau.agg(["size", "mean"])
