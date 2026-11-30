@@ -1,10 +1,8 @@
-"""Coleta e tratamento dos dados: elementos orbitais (GP/TLE) e catálogo SATCAT do CelesTrak.
+"""Coleta dos dados no CelesTrak (elementos orbitais GP/TLE + catálogo SATCAT) e montagem dos nós.
 
 Os arquivos brutos ficam em ``data/raw`` e funcionam como cache: nada é baixado de novo
-se o arquivo já existir (o CelesTrak pede que os dados não sejam requisitados repetidamente).
+se o arquivo já existir.
 """
-from __future__ import annotations
-
 import time
 from pathlib import Path
 
@@ -12,14 +10,12 @@ import numpy as np
 import pandas as pd
 import requests
 
-RAIZ = Path(__file__).resolve().parents[1]
-RAW = RAIZ / "data" / "raw"
+RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 GP_URL = "https://celestrak.org/NORAD/elements/gp.php"
 SATCAT_URL = "https://celestrak.org/pub/satcat.csv"
 
-# Consultas ao CelesTrak. "GROUP" são grupos prontos; "NAME" é busca por nome, usada para
-# recuperar corpos de foguete, detritos e famílias de satélites inativos, que não têm grupo.
+# Grupos prontos do CelesTrak + buscas por nome (corpos de foguete, detritos e satélites antigos)
 GRUPOS = ["active", "fengyun-1c-debris", "iridium-33-debris", "cosmos-2251-debris",
           "cosmos-1408-debris", "analyst", "last-30-days", "visual"]
 NOMES = {"RB": "R/B", "DEB": "DEB", "COSMOS": "COSMOS", "METEOR": "METEOR",
@@ -30,32 +26,35 @@ NOMES = {"RB": "R/B", "DEB": "DEB", "COSMOS": "COSMOS", "METEOR": "METEOR",
 MU = 398600.4418      # km^3/s^2
 R_TERRA = 6378.137    # km
 
-STATUS_ATIVO = {"+", "P", "B", "S", "X"}
-TIPO = {"PAY": "Payload", "R/B": "Corpo de foguete", "DEB": "Detrito", "UNK": "Desconhecido"}
+STATUS_ATIVO = {"+", "P", "B", "S", "X"}   # códigos de satélite operacional no SATCAT
+CONSTELACOES = {"STARLINK": "Starlink", "ONEWEB": "OneWeb", "KUIPER": "Kuiper",
+                "QIANFAN": "Qianfan", "HULIANWANG": "Guowang", "IRIDIUM": "Iridium",
+                "FLOCK": "Planet", "DOVE": "Planet", "SKYSAT": "Planet", "LEMUR": "Spire",
+                "GLOBALSTAR": "Globalstar", "ORBCOMM": "Orbcomm", "YAOGAN": "Yaogan",
+                "JILIN": "Jilin", "COSMOS": "Cosmos", "ICEYE": "ICEYE", "HAWK": "HawkEye",
+                "GONETS": "Gonets"}
 
 
-def _baixar(url: str, destino: Path, params: dict | None = None) -> None:
+def baixar(url, destino, params=None):
     if destino.exists() and destino.stat().st_size > 0:
         return
     destino.parent.mkdir(parents=True, exist_ok=True)
-    r = requests.get(url, params=params, timeout=120,
-                     headers={"User-Agent": "Mozilla/5.0 (research script)"})
+    r = requests.get(url, params=params, timeout=120)
     r.raise_for_status()
     destino.write_bytes(r.content)
-    time.sleep(1.0)
+    time.sleep(1.0)   # o CelesTrak pede para não fazer requisições seguidas
 
 
-def baixar_tudo() -> None:
-    """Baixa SATCAT e todos os conjuntos de elementos (apenas o que faltar no cache)."""
-    _baixar(SATCAT_URL, RAW / "satcat.csv")
+def baixar_tudo():
+    baixar(SATCAT_URL, RAW / "satcat.csv")
     for g in GRUPOS:
-        _baixar(GP_URL, RAW / f"gp_{g}.csv", {"GROUP": g, "FORMAT": "csv"})
+        baixar(GP_URL, RAW / f"gp_{g}.csv", {"GROUP": g, "FORMAT": "csv"})
     for rotulo, nome in NOMES.items():
-        _baixar(GP_URL, RAW / f"gp_name_{rotulo}.csv", {"NAME": nome, "FORMAT": "csv"})
+        baixar(GP_URL, RAW / f"gp_name_{rotulo}.csv", {"NAME": nome, "FORMAT": "csv"})
 
 
-def carregar_gp() -> pd.DataFrame:
-    """Une todos os arquivos GP, mantendo o elemento mais recente de cada objeto."""
+def carregar_gp():
+    """Une todos os arquivos GP, mantendo o elemento orbital mais recente de cada objeto."""
     partes = []
     for f in sorted(RAW.glob("gp_*.csv")):
         try:
@@ -68,89 +67,56 @@ def carregar_gp() -> pd.DataFrame:
     return gp.reset_index(drop=True)
 
 
-def _constelacao(nome: str) -> str:
-    n = nome.upper()
-    for chave, rot in [("STARLINK", "Starlink"), ("ONEWEB", "OneWeb"), ("KUIPER", "Kuiper"),
-                       ("QIANFAN", "Qianfan"), ("HULIANWANG", "Guowang"), ("IRIDIUM", "Iridium"),
-                       ("FLOCK", "Planet"), ("DOVE", "Planet"), ("SKYSAT", "Planet"),
-                       ("LEMUR", "Spire"), ("GLOBALSTAR", "Globalstar"), ("ORBCOMM", "Orbcomm"),
-                       ("YAOGAN", "Yaogan"), ("JILIN", "Jilin"), ("COSMOS", "Cosmos"),
-                       ("ICEYE", "ICEYE"), ("HAWK", "HawkEye"), ("GONETS", "Gonets")]:
-        if n.startswith(chave):
-            return rot
+def constelacao(nome):
+    for prefixo, rotulo in CONSTELACOES.items():
+        if nome.upper().startswith(prefixo):
+            return rotulo
     return "Outros"
 
 
-def _origem_detrito(nome: str) -> str:
-    """'FENGYUN 1C DEB' -> 'FENGYUN 1C' (objeto-pai do fragmento)."""
+def origem(nome):
+    """Objeto-pai de um detrito: 'FENGYUN 1C DEB' -> 'FENGYUN 1C'."""
     n = nome.upper().strip()
-    for suf in (" DEB", " R/B"):
-        pos = n.find(suf)
-        if pos > 0:
-            return n[:pos].strip()
+    for sufixo in (" DEB", " R/B"):
+        if n.find(sufixo) > 0:
+            return n[:n.find(sufixo)].strip()
     return n
 
 
-def _classe_rcs(rcs: float) -> str:
-    if np.isnan(rcs):
-        return "Desconhecido"
-    if rcs > 1.0:
-        return "Grande"
-    if rcs >= 0.1:
-        return "Médio"
-    return "Pequeno"
+def montar_catalogo(epoca_ref, idade_max_dias=10.0):
+    """Tabela de nós: objetos em LEO (apogeu < 2000 km, perigeu > 150 km) com TLE recente."""
+    cat = carregar_gp()
+    numericas = ["MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
+                 "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR"]
+    cat[numericas] = cat[numericas].astype(float)
+    cat["NORAD_CAT_ID"] = cat["NORAD_CAT_ID"].astype(int)
 
-
-def montar_catalogo(epoca_ref: pd.Timestamp, idade_max_dias: float = 10.0,
-                    apogeu_max_km: float = 2000.0) -> pd.DataFrame:
-    """Tabela de nós: elementos orbitais + metadados do SATCAT, restrita à órbita baixa.
-
-    Filtros: apogeu < ``apogeu_max_km`` (LEO) e elemento orbital com no máximo
-    ``idade_max_dias`` de idade em relação a ``epoca_ref`` (TLEs velhos propagam mal).
-    """
-    gp = carregar_gp()
-    num = ["MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
-           "ARG_OF_PERICENTER", "MEAN_ANOMALY", "BSTAR"]
-    gpn = gp.copy()
-    gpn[num] = gpn[num].astype(float)
-    gpn["NORAD_CAT_ID"] = gpn["NORAD_CAT_ID"].astype(int)
-    gpn["epoca"] = pd.to_datetime(gpn["EPOCH"])
-
-    n = gpn["MEAN_MOTION"] * 2 * np.pi / 86400.0          # rad/s
+    # semi-eixo maior a partir do movimento médio (revoluções/dia -> rad/s)
+    n = cat["MEAN_MOTION"] * 2 * np.pi / 86400.0
     a = (MU / n ** 2) ** (1 / 3)
-    gpn["semi_eixo_km"] = a
-    gpn["perigeu_km"] = a * (1 - gpn["ECCENTRICITY"]) - R_TERRA
-    gpn["apogeu_km"] = a * (1 + gpn["ECCENTRICITY"]) - R_TERRA
-    gpn["altitude_km"] = a - R_TERRA
-    gpn["periodo_min"] = 1440.0 / gpn["MEAN_MOTION"]
-    gpn["idade_dias"] = (epoca_ref - gpn["epoca"]).dt.total_seconds() / 86400.0
+    cat["altitude_km"] = a - R_TERRA
+    cat["perigeu_km"] = a * (1 - cat["ECCENTRICITY"]) - R_TERRA
+    cat["apogeu_km"] = a * (1 + cat["ECCENTRICITY"]) - R_TERRA
+    idade = (epoca_ref - pd.to_datetime(cat["EPOCH"])).dt.total_seconds() / 86400.0
+    cat = cat[(cat["apogeu_km"] < 2000) & (cat["perigeu_km"] > 150) & (idade.abs() <= idade_max_dias)]
 
-    ok = (gpn["apogeu_km"] < apogeu_max_km) & (gpn["perigeu_km"] > 150) \
-        & (gpn["idade_dias"].abs() <= idade_max_dias)
-    gpn = gpn[ok]
+    # metadados do SATCAT; ficam de fora objetos já reentrados ou sem registro
+    sc = pd.read_csv(RAW / "satcat.csv")[["NORAD_CAT_ID", "OBJECT_TYPE", "OPS_STATUS_CODE",
+                                          "OWNER", "DECAY_DATE"]]
+    cat = cat.merge(sc, on="NORAD_CAT_ID", how="left")
+    cat = cat[cat["DECAY_DATE"].isna() & cat["OBJECT_TYPE"].isin(["PAY", "R/B", "DEB"])].copy()
 
-    sc = pd.read_csv(RAW / "satcat.csv")
-    sc = sc[["NORAD_CAT_ID", "OBJECT_TYPE", "OPS_STATUS_CODE", "OWNER", "LAUNCH_DATE",
-             "DECAY_DATE", "RCS"]]
-    cat = gpn.merge(sc, on="NORAD_CAT_ID", how="left")
-    # fora: objetos já reentrados e objetos sem registro no SATCAT (sem metadados)
-    cat = cat[cat["DECAY_DATE"].isna() & cat["OBJECT_TYPE"].isin(["PAY", "R/B", "DEB"])]
-
-    cat["tipo"] = cat["OBJECT_TYPE"].map(TIPO).fillna("Desconhecido")
-    ativo = cat["OPS_STATUS_CODE"].isin(STATUS_ATIVO) & (cat["OBJECT_TYPE"] == "PAY")
+    tipo = cat["OBJECT_TYPE"]
+    ativo = (tipo == "PAY") & cat["OPS_STATUS_CODE"].isin(STATUS_ATIVO)
     cat["status"] = np.where(ativo, "Ativo", "Inativo")
-    cat["classe"] = np.select(
-        [ativo, cat["OBJECT_TYPE"] == "PAY", cat["OBJECT_TYPE"] == "R/B", cat["OBJECT_TYPE"] == "DEB"],
-        ["Satélite ativo", "Satélite inativo", "Corpo de foguete", "Detrito"], "Desconhecido")
+    cat["classe"] = np.select([ativo, tipo == "PAY", tipo == "R/B", tipo == "DEB"],
+                              ["Satélite ativo", "Satélite inativo", "Corpo de foguete", "Detrito"],
+                              default="Desconhecido")
     cat["pais"] = cat["OWNER"].fillna("TBD")
-    cat["rcs_m2"] = cat["RCS"].astype(float)
-    cat["tamanho"] = cat["rcs_m2"].map(_classe_rcs)
-    cat["ano_lancamento"] = pd.to_datetime(cat["LAUNCH_DATE"], errors="coerce").dt.year
-    cat["constelacao"] = np.where(cat["OBJECT_TYPE"] == "PAY",
-                                  cat["OBJECT_NAME"].map(_constelacao), "—")
-    cat["origem"] = np.where(cat["OBJECT_TYPE"].isin(["DEB", "R/B"]),
-                             cat["OBJECT_NAME"].map(_origem_detrito), "—")
-    cat = cat.rename(columns={"OBJECT_NAME": "nome", "NORAD_CAT_ID": "norad",
-                              "INCLINATION": "inclinacao_deg", "ECCENTRICITY": "excentricidade",
-                              "RA_OF_ASC_NODE": "raan_deg"})
+    cat["constelacao"] = np.where(tipo == "PAY", cat["OBJECT_NAME"].map(constelacao), "—")
+    cat["origem"] = np.where(tipo != "PAY", cat["OBJECT_NAME"].map(origem), "—")
+    cat["nome"] = cat["OBJECT_NAME"]
+    cat["norad"] = cat["NORAD_CAT_ID"]
+    cat["inclinacao_deg"] = cat["INCLINATION"]
+    cat["raan_deg"] = cat["RA_OF_ASC_NODE"]
     return cat.sort_values("norad").reset_index(drop=True)

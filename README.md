@@ -12,7 +12,8 @@ distância mínima entre eles, numa janela de 24 h, fica abaixo de Δd = 5 km; o
 
 | Arquivo | O que é |
 |---|---|
-| `relatorio.ipynb` / `relatorio.html` | Relatório escrito (introdução, rede, metodologia, resultados, conclusão), já executado |
+| `relatorio.pdf` | Relatório escrito (introdução, rede, metodologia, resultados, conclusão), sem o código |
+| `relatorio.ipynb` / `relatorio.html` | O mesmo relatório com o código, já executado |
 | `figures/` | Figuras do relatório em PNG (para os slides) e `rede_paciente_zero.html` (rede interativa, pyvis) |
 | `data/processed/nos.csv` | Nós com elementos orbitais e metadados |
 | `data/processed/conjuncoes.csv` | Todos os pares com `d_min < 10 km` (distância, instante e velocidade relativa) |
@@ -29,6 +30,7 @@ python -m venv .venv
 .venv\Scripts\python src\gerar_notebook.py     # monta relatorio.ipynb a partir de src/relatorio_celulas.py
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute relatorio.ipynb --output relatorio.ipynb --ExecutePreprocessor.timeout=3600
 .venv\Scripts\python -m jupyter nbconvert --to html relatorio.ipynb
+.venv\Scripts\python -m jupyter nbconvert --to html --no-input relatorio.ipynb --output relatorio_pdf   # imprimir em PDF pelo navegador
 ```
 
 Os dados brutos do CelesTrak ficam em `data/raw` e **não são baixados de novo** se já existirem
@@ -42,7 +44,7 @@ estudo com dados atuais, apague `data/raw` e `data/processed` e ajuste `EPOCA_RE
 | Módulo | Função |
 |---|---|
 | `src/coleta.py` | Download do CelesTrak (GP/TLE + SATCAT), filtro LEO e enriquecimento dos nós |
-| `src/conjuncoes.py` | Propagação SGP4 vetorizada e triagem de conjunções com k-d tree |
+| `src/conjuncoes.py` | Propagação SGP4 e triagem de conjunções com k-d tree |
 | `src/construir_rede.py` | Pipeline que gera `nos.csv` e `conjuncoes.csv` |
 | `src/cascata.py` | Modelo de fragmentação e simulação da reação em cadeia |
 | `src/relatorio_celulas.py` | Fonte do notebook (texto + análises) |
