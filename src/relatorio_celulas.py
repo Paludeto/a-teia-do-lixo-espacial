@@ -4,42 +4,49 @@
 # # A Teia do Lixo Espacial
 # ## Risco de colisão orbital e a Síndrome de Kessler na órbita baixa da Terra
 #
-# **Ciência das Redes — Projeto Final** · UTFPR, Campus Curitiba · Prof. Ricardo Lüders
+# **Ciência das Redes: Projeto Final** · UTFPR, Campus Curitiba · Prof. Ricardo Lüders  
+# **Autores:** Gabriel Paludeto · Julia Romanetto dos Santos
 #
-# **Gabriel Paludeto · Julia Romanetto dos Santos**
+# > **Declaração de uso de inteligência artificial.** Utilizamos inteligência artificial, com o modelo Claude Fable 5.2 da Anthropic, como auxílio na geração do código e da metodologia deste trabalho. O modelo **Gemini 4 Neon, esforço High**, foi utilizado para ajudar na formatação do relatório.
 #
-# > **Uso de inteligência artificial.** Utilizamos inteligência artificial (modelo Claude Fable 5.2, da Anthropic) como auxílio na geração do código e da metodologia deste trabalho.
+# ### Resumo
+#
+# Neste trabalho, a órbita baixa da Terra (LEO) é representada como uma rede ponderada de proximidade orbital. A rede reúne 50.676 conjunções a menos de 5 km, observadas em uma janela de 24 horas entre os 27.216 objetos catalogados no CelesTrak com elementos orbitais públicos. Analisamos centralidades, comunidades, robustez, fragmentação física, cascata de Kessler e assortatividade. Os resultados mostram que o risco não se concentra em poucos hubs isolados, mas em camadas específicas de altitude, como as megaconstelações entre 450 e 500 km e o cinturão de detritos entre 750 e 900 km. Além disso, a reação em cadeia apresenta um limiar crítico bem definido.
 
 # %% [markdown]
 # ## 1. Introdução
 #
-# A órbita baixa da Terra (LEO, abaixo de 2000 km) concentra a maior parte dos satélites em operação e também a maior parte do lixo espacial: satélites mortos, estágios de foguete e fragmentos de explosões e colisões, todos a mais de 27 000 km/h. Em 1978, Donald Kessler mostrou que, acima de uma densidade crítica, cada colisão produz fragmentos suficientes para causar novas colisões, numa reação em cadeia — a **Síndrome de Kessler**.
+# A maioria dos detritos espaciais, como satélites inativos, corpos de foguete e fragmentos, e dos satélites operacionais orbita a Terra a mais de 27.000 km/h em altitudes abaixo de 2.000 km. Em 1978, Donald Kessler demonstrou que, acima de uma densidade crítica, colisões geram fragmentos capazes de desencadear novos impactos em cadeia. Esse fenômeno é conhecido como **Síndrome de Kessler**.
 #
-# Este trabalho trata o problema como uma **rede**: os nós são os objetos catalogados e as arestas ligam pares que passam perigosamente perto um do outro. Com ela respondemos a quatro perguntas:
+# Para investigar esse risco sob a ótica da Ciência das Redes, modelamos os objetos catalogados como nós e as aproximações críticas como arestas ponderadas. O estudo responde a quatro perguntas:
 #
-# 1. **Paciente zero** — quais objetos são hubs de risco, cuja destruição atingiria mais satélites?
-# 2. **Comunidades orbitais** — o risco é homogêneo ou se concentra em faixas de altitude e inclinação?
-# 3. **Cascata de Kessler** — o que acontece com a rede quando um hub é destruído e vira *k* fragmentos? Existe um ponto crítico?
-# 4. **Assortatividade** — o risco se concentra por tipo de objeto, país ou constelação?
+# 1. **"Paciente zero":** quais são os principais objetos passivos de risco?
+# 2. **Comunidades orbitais:** o risco se distribui de forma homogênea ou se concentra em faixas específicas de altitude e inclinação?
+# 3. **Cascata de Kessler:** como a rede responde à fragmentação de um paciente zero em *k* pedaços e qual é o limiar crítico de propagação?
+# 4. **Assortatividade:** o risco se mistura ou se segrega por classe de objeto, país e constelação?
 
 # %% [markdown]
-# ## 2. Dados e construção da rede
+# ## 2. Metodologia
 #
-# **Rede.** Grafo não-direcionado e ponderado $G=(V,E)$. Cada nó é um objeto catalogado em LEO. Existe aresta entre $i$ e $j$ se a distância mínima entre eles, numa janela de 24 h, for menor que $\Delta d = 5$ km; o peso é o risco de conjunção $w_{ij} = 1/d_{\min}$.
+# ### 2.1 Dados e definição da rede
 #
-# **Coleta.** Elementos orbitais (formato GP/TLE) e o catálogo SATCAT, ambos do **CelesTrak**, baixados em 14/11/2026. O grupo `active` traz os satélites ativos; corpos de foguete, detritos e satélites inativos foram obtidos por consultas por nome (`R/B`, `DEB`, `COSMOS`, ...). Não usamos o Space-Track (exige cadastro), então ficaram de fora os objetos sem TLE público — principalmente satélites militares dos EUA. Mantivemos objetos com apogeu abaixo de 2000 km, TLE com no máximo 10 dias de idade e registro no SATCAT: **27 216 objetos**, em vez da amostra de ~500 prevista na proposta. Usar o catálogo inteiro evita que a amostragem distorça as densidades, que são justamente o que se quer medir.
+# Os elementos orbitais GP/TLE e os metadados do catálogo SATCAT foram coletados no **CelesTrak** em 14/11/2026 por meio do módulo `src/coleta.py`. A coleta abrangeu o grupo `active`, famílias de detritos e buscas por nome como `R/B`, `DEB` e `COSMOS`. Filtramos a base para manter apenas objetos em LEO com apogeu inferior a 2.000 km, perigeu superior a 150 km, TLE com idade máxima de 10 dias e registro não reentrado no SATCAT. Dessa forma, obtivemos o catálogo completo com TLE público disponível, somando **27.216 objetos** e superando a amostra inicial de cerca de 500 objetos prevista na proposta. Cada nó recebe atributos de classe, status operacional, país ou organização, constelação, evento de origem, parâmetros orbitais e seção transversal de radar (RCS), esta disponível para 34% da base. As classes consideradas são satélite ativo, satélite inativo, corpo de foguete e detrito.
 #
-# **Atributos dos nós.** Tipo (payload, corpo de foguete, detrito), status operacional, país/organização, constelação, objeto de origem (para detritos), tamanho pela seção reta de radar (RCS) e parâmetros orbitais (altitude, perigeu, apogeu, inclinação, período). O SATCAT público só informa RCS para 34% dos objetos; os demais ficam como "Desconhecido".
+# A rede é modelada como um grafo não direcionado ponderado $G = (V, E)$, avaliado na janela de 24 horas entre 14/11/2026 às 12:00 UTC e 15/11/2026 às 12:00 UTC. Existe uma aresta entre dois objetos quando a distância mínima $d_{\min}$ fica abaixo de $\Delta d = 5$ km e a velocidade relativa satisfaz $v_{\text{rel}} \ge 0{,}1$ km/s. Esse corte de velocidade descarta pares acoplados ou em voo de formação. O peso da aresta é definido por $w_{ij} = 1 / \max(d_{\min},\, 0{,}1\text{ km})$, refletindo a severidade da conjunção com piso de 0,1 km.
 #
-# **Cálculo das arestas** (`src/conjuncoes.py`). Comparar 370 milhões de pares a cada instante é inviável, então:
-# 1. todos os objetos são propagados com **SGP4** (biblioteca `sgp4`) numa grade de 20 s ao longo de 24 h;
-# 2. em cada instante, uma *k-d tree* seleciona os pares a menos de 170 km — raio que garante não perder nenhum par capaz de chegar a 5 km antes da amostra seguinte, dado que a velocidade relativa em LEO não passa de ~16 km/s;
-# 3. para cada candidato, o movimento relativo é tratado como retilíneo em torno da amostra, o que dá a distância mínima em forma fechada;
-# 4. fica registrada, por par, a menor distância da janela, o instante e a velocidade relativa.
+# ### 2.2 Propagação orbital e triagem de conjunções
 #
-# Pares com velocidade relativa abaixo de 0,1 km/s foram descartados: são objetos acoplados ou em formação (módulos da ISS e da estação chinesa, naves atracadas), não conjunções. No peso, $d_{\min}$ tem piso de 100 m, bem abaixo da precisão dos TLEs.
+# Para evitar a comparação direta de 370 milhões de pares por instante, propagamos todos os objetos com **SGP4** vetorizado em passos de 20 s no módulo `src/conjuncoes.py`. Em cada instante, uma árvore *k-d* seleciona candidatos dentro de um raio de 175 km. Esse raio garante cobertura total para pares até 10 km, dada a velocidade relativa máxima de 16,5 km/s em LEO. Ao redor de cada amostra, linearizamos o movimento relativo no intervalo de $-10$ a $+10$ s para obter $d_{\min}$, o instante de máxima aproximação e $v_{\text{rel}}$ em forma fechada. Armazenamos todos os pares até 10 km para estudar a sensibilidade ao limiar.
 #
-# **Limitação importante.** TLEs têm erro de posição da ordem de 1 km, que cresce com o tempo de propagação. As arestas não são previsões de colisão: são uma medida estatística de *quem compartilha espaço com quem*. Além disso, satélites ativos manobram para evitar conjunções, e isso não está nos dados.
+# ### 2.3 Protocolo analítico e simulações
+#
+# Sobre o grafo, executamos seis frentes de análise em Python com `sgp4`, `scipy`, `pandas`, `NetworkX`, `matplotlib` e `pyvis`:
+# - **Propriedades topológicas e sensibilidade:** comparação com o modelo aleatório de Erdős–Rényi e variação do limiar $\Delta d \in [0{,}25;\, 10]$ km.
+# - **Centralidades:** cálculo de grau, força, PageRank ponderado, intermediação aproximada com 400 pivôs, *k-core* e número de vizinhos ativos, restringindo a busca pelo paciente zero a objetos passivos.
+# - **Comunidades:** partição via algoritmo de Louvain, validada contra um modelo nulo de configuração e avaliada pela variância explicada $\eta^2$ dos parâmetros orbitais.
+# - **Robustez e percolação:** remoção progressiva de nós de forma aleatória, em média de 10 execuções, dirigida por centralidade e restrita a objetos passivos.
+# - **Fragmentação e cascata:** simulação física no módulo `src/cascata.py` com impulsos log-normais isotrópicos de mediana igual a 80 m/s, seguida de cascata em gerações diárias controlada pelo raio de impacto $d_{\text{hit}}$ para $v_{\text{rel}} \ge 1$ km/s.
+# - **Assortatividade:** coeficientes de Newman validados por permutação nula e matrizes de mistura por classe, país e constelação.
 
 # %%
 import sys, warnings, time
@@ -75,7 +82,6 @@ plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.r
                      "axes.titlesize": 11, "axes.titleweight": "bold"})
 pd.options.display.float_format = "{:,.3f}".format
 
-# %%
 nos = pd.read_csv(PROC / "nos.csv", dtype={"OBJECT_ID": str})
 conj = pd.read_csv(PROC / "conjuncoes.csv")
 
@@ -97,13 +103,18 @@ print(f"Janela: {EPOCA_REF} UTC + {JANELA_H:.0f} h | Δd = {DELTA_D} km")
 print(f"Nós: {G.number_of_nodes():,} | Arestas: {G.number_of_edges():,} "
       f"| pares co-orbitais descartados (v_rel < {V_MIN} km/s): {len(coorbitais)}")
 
+# %% [markdown]
+# ## 3. Resultados e Discussão
+#
+# ### 3.1 População orbital e propriedades globais da rede
+
+# %%
 comp = (nos.groupby("classe").agg(objetos=("norad", "size"), alt_mediana_km=("altitude_km", "median"),
                                   incl_mediana=("inclinacao_deg", "median"))
         .loc[CLASSES])
 comp["%"] = 100 * comp.objetos / comp.objetos.sum()
 display(comp)
 
-# %%
 fig, ax = plt.subplots(1, 2, figsize=(13, 4.2))
 bins = np.arange(150, 2001, 25)
 ax[0].hist([nos.altitude_km[nos.classe == c] for c in CLASSES], bins=bins, stacked=True,
@@ -119,12 +130,6 @@ ax[1].set(xlabel="Inclinação (graus)", ylabel="Altitude média (km)", ylim=(15
           title="Mapa orbital dos nós")
 ax[1].legend(frameon=False, markerscale=5, loc="upper left")
 fig.tight_layout(); fig.savefig(FIG / "01_populacao.png", dpi=160); plt.show()
-
-# %% [markdown]
-# Satélites ativos são 59% dos nós e ficam quase todos numa faixa estreita em torno de 470 km (megaconstelações). O lixo — um terço dos nós — está mais alto, com mediana perto de 840 km, onde o arrasto atmosférico é fraco demais para limpá-lo em tempo útil. No mapa orbital aparecem as "ruas" de inclinação mais usadas: 53° (Starlink), 97–99° (órbitas heliossíncronas) e 65–83° (herança soviética).
-
-# %% [markdown]
-# ## 3. Propriedades da rede
 
 # %%
 graus = pd.Series(dict(G.degree()))
@@ -160,7 +165,6 @@ props = pd.Series({
 })
 display(props.to_frame("valor").style.format("{:,.4f}"))
 
-# %%
 fig, ax = plt.subplots(1, 3, figsize=(15, 4.2))
 
 ks = np.arange(0, graus.max() + 1)
@@ -195,22 +199,6 @@ print(f"Expoente ajustado de N(<d) ~ d^a: a = {expo:.2f} (esperado: 2)")
 print(f"Velocidade relativa mediana: {arestas.v_rel.median():.1f} km/s "
       f"| arestas acima de 10 km/s: {100 * (arestas.v_rel > 10).mean():.0f}%")
 print(f"Variância/média do grau: {graus.var() / graus.mean():.2f} (Poisson = 1)")
-
-# %% [markdown]
-# **Rede esparsa, com componente gigante.** São 50 676 arestas entre 27 216 nós, grau médio 3,72. A componente gigante reúne 74% dos nós; 17% são isolados (nenhuma aproximação abaixo de 5 km no dia) e a segunda maior componente tem só 13 nós.
-#
-# **Não é uma rede aleatória homogênea.** Um grafo de Erdős–Rényi com o mesmo grau médio teria 97% dos nós na componente gigante e distância média de 7,8; a rede orbital tem 74% e 9,7, com diâmetro de pelo menos 50. A distribuição de grau é muito mais larga que a de Poisson (variância/média = 6,5; grau máximo 47, onde Poisson praticamente não passaria de 15), mas também não é lei de potência: a cauda cai abruptamente perto de $k \approx 40$. A explicação é que a rede mistura populações com densidades muito diferentes — os satélites ativos têm cauda longa, os detritos ficam próximos de Poisson.
-#
-# **Quase sem triângulos.** O clustering (0,003) é 19 vezes o de um grafo aleatório equivalente, mas minúsculo em termos absolutos. Faz sentido físico: uma aresta é um cruzamento rápido entre duas órbitas, e A cruzar B e B cruzar C não aproxima A de C. Por isso a rede não se parece com um grafo geométrico, apesar de nascer de distâncias.
-#
-# **Checagem do método.** Se os objetos se cruzam como um fluxo uniforme, o número de pares com $d_{\min} < d$ deve crescer com a área do alvo, $\propto d^2$. O expoente ajustado é 2,11 — a triagem se comporta como esperado em duas ordens de grandeza de distância.
-#
-# **São encontros violentos.** A velocidade relativa mediana é 12,2 km/s e 67% das arestas estão acima de 10 km/s: quase todas as conjunções são cruzamentos entre planos orbitais diferentes, não ultrapassagens lentas. O pico em ~14,5 km/s corresponde a encontros quase frontais.
-
-# %% [markdown]
-# ### 3.1 Sensibilidade ao limiar Δd: a transição de percolação
-#
-# O limiar de 5 km é uma escolha. Como guardamos todas as aproximações até 10 km, dá para reconstruir a rede para qualquer $\Delta d$ menor e observar como a componente gigante aparece — uma percolação de arestas controlada por um parâmetro físico.
 
 # %%
 idx = pd.Series(np.arange(N), index=nos.index)
@@ -251,16 +239,14 @@ fig.tight_layout(); fig.savefig(FIG / "03_limiar.png", dpi=160); plt.show()
 display(sens[sens.delta_d.isin([1, 2, 3, 5, 7.5, 10])].set_index("delta_d"))
 
 # %% [markdown]
-# O grau médio cresce com $\Delta d^2$ e cruza $\langle k\rangle = 1$ perto de 3 km. Num grafo aleatório esse seria o ponto exato em que a componente gigante surge. Aqui a transição é mais suave e começa antes: com $\Delta d = 2$ km ($\langle k\rangle = 0{,}41$) já existe uma componente com 6,7% dos nós, e com $\Delta d = 5$ km ela tem 74%, menos que os 97% do caso aleatório.
+# A maior parte da população catalogada é composta por satélites ativos e detritos. Os satélites ativos somam 59% dos nós, com mediana de altitude em 475 km devido às megaconstelações. Os detritos representam 33% do catálogo e têm mediana em 843 km, altitude em que o arrasto atmosférico é fraco demais para promover decaimento rápido. O mapa orbital destaca corredores preferenciais de inclinação em 53° para a Starlink, entre 97° e 99° nas órbitas heliossíncronas e entre 65° e 83° no legado soviético.
 #
-# As duas diferenças têm a mesma causa: a densidade não é uniforme. A camada de 450–500 km percola sozinha muito antes do resto, e as regiões rarefeitas (acima de 1000 km) demoram a se ligar. O valor $\Delta d = 5$ km coloca a rede claramente acima da transição, mas longe da saturação — é uma região em que a topologia ainda distingue bem regiões densas de regiões esparsas.
+# Após a remoção de 192 pares co-orbitais, a rede resultante é esparsa, com 50.676 arestas e grau médio de 3,72. A componente gigante reúne 74% dos nós, enquanto 17% permanecem isolados. Um grafo de Erdős–Rényi equivalente teria 97% dos nós na componente gigante e distância média de 7,8. Já a rede orbital apresenta menor conectividade global, com distância média de 9,7 e diâmetro de pelo menos 50. Sua distribuição de graus é muito mais larga, com razão variância/média de 6,52 e grau máximo de 47. Ainda assim, a cauda sofre um corte acentuado perto do grau 40, afastando-se de uma lei de potência. O agrupamento médio é mínimo, de 0,003, o que condiz com cruzamentos rápidos entre planos distintos. A triagem física comporta-se conforme o esperado: o acumulado de pares escala como $N(<d) \propto d^{2,11}$, próximo ao comportamento quadrático de um fluxo uniforme. Além disso, os encontros são hipervelozes, com mediana de 12,2 km/s e 67% das arestas acima de 10 km/s.
+#
+# Ao variar o limiar $\Delta d$, o grau médio cresce quadraticamente e cruza $\langle k \rangle = 1$ perto de 3 km. Por causa da heterogeneidade espacial, a componente gigante surge antes do limiar aleatório, já com 6,7% dos nós em $\Delta d = 2$ km, e satura mais lentamente. A escolha de 5 km posiciona a rede acima da transição de percolação e longe da saturação, preservando o contraste entre regiões densas e rarefeitas.
 
 # %% [markdown]
-# ## 4. Quem é o "paciente zero"? Centralidades
-#
-# Calculamos grau, força (soma dos pesos), PageRank ponderado, intermediação (aproximada por amostragem de 400 pivôs) e *k-core*. Como a pergunta é sobre impacto em satélites operacionais, contamos também quantos **vizinhos ativos** cada nó tem.
-#
-# Um satélite ativo pode manobrar; um objeto morto, não. Por isso o "paciente zero" é procurado entre os objetos **passivos** (detritos, corpos de foguete e satélites inativos).
+# ### 3.2 Centralidades e identificação do "paciente zero"
 
 # %%
 viz_ativos = {n: sum(G.nodes[v]["classe"] == "Satélite ativo" for v in G[n]) for n in G}
@@ -333,19 +319,34 @@ print(f"Faixa 450–500 km: {len(faixa_pico):,} objetos ({100 * len(faixa_pico) 
       f"grau médio {faixa_pico.grau.mean():.1f}; "
       f"{100 * arestas.norad_i.isin(faixa_pico.index).mul(arestas.norad_j.isin(faixa_pico.index)).mean():.0f}% das arestas ficam dentro dela")
 
-# %% [markdown]
-# **Os hubs estão todos no mesmo lugar.** A faixa de 450–500 km tem 37% dos nós e 69% das arestas, com grau médio 7,0 — quase o dobro da média global; nenhuma outra faixa passa de 3. Os maiores valores de PageRank são de pequenos satélites em órbita heliossíncrona (97°) entre 460 e 490 km: eles cruzam, a cada volta, os planos a 53° e 43° da Starlink. O maior grau da rede é do SHIYAN-6 01, com 47 conjunções em um dia.
-#
-# **O paciente zero é o COSMOS 1862**, um satélite soviético lançado em 1987, inativo, a 466 km e 82,5° de inclinação: 39 vizinhos, todos satélites ativos. Ele reúne as três condições do pior caso — está dentro da camada mais povoada, cruza todos os planos dela por causa da inclinação alta e não manobra. A lista de candidatos tem o mesmo perfil: fragmentos da colisão Cosmos 2251 × Iridium 33 (2009) que já decaíram até essa altitude, estágios de foguete soviéticos e restos do CZ-6A chinês.
-#
-# **Grau e intermediação contam histórias diferentes.** No top 1% por PageRank, 88% são satélites ativos; no top 1% por intermediação, os ativos caem para 44% e os detritos sobem para 44%. Os detritos têm poucas conexões, mas órbitas excêntricas que atravessam várias camadas: são as pontes entre regiões que de outro modo não se tocariam. Isso importa para a cascata — é por eles que um problema numa camada chega a outra.
-#
-# As centralidades locais são quase redundantes (Spearman de 0,94 entre grau, força e *k-core*). O número de vizinhos ativos se correlaciona pouco com PageRank (0,43), o que justifica usá-lo como critério próprio.
+# %%
+# Vizinhança de 2 saltos do paciente zero (limitada aos vizinhos de maior risco)
+ego1 = sorted(G[PZ], key=lambda v: -G[PZ][v]["weight"])
+ego2 = {v for u in ego1 for v in sorted(G[u], key=lambda v: -G[u][v]["weight"])[:6]}
+H = G.subgraph({PZ, *ego1, *ego2})
+pos = nx.spring_layout(H, seed=SEMENTE, k=0.25, iterations=150, weight=None)
+fig, ax = plt.subplots(figsize=(9.5, 7.5))
+larg = np.array([H[u][v]["weight"] for u, v in H.edges])
+nx.draw_networkx_edges(H, pos, ax=ax, width=0.4 + 1.8 * np.clip(larg / 2, 0, 1), edge_color="#9aa3b5", alpha=0.6)
+for c in CLASSES:
+    nn = [n for n in H if H.nodes[n]["classe"] == c and n != PZ]
+    nx.draw_networkx_nodes(H, pos, nodelist=nn, node_size=[18 + 6 * H.degree(n) for n in nn],
+                           node_color=CORES[c], label=c, ax=ax, linewidths=0.3, edgecolors="w")
+nx.draw_networkx_nodes(H, pos, nodelist=[PZ], node_size=420, node_shape="*", node_color="k", ax=ax)
+ax.annotate(nos.nome[PZ], pos[PZ], xytext=(10, 10), textcoords="offset points", weight="bold")
+ax.legend(frameon=False, loc="lower left"); ax.axis("off")
+ax.set_title(f"Vizinhança de {nos.nome[PZ]}: {H.number_of_nodes()} nós, {H.number_of_edges()} arestas (aresta mais grossa = mais perto)")
+fig.tight_layout(); fig.savefig(FIG / "10_ego_paciente_zero.png", dpi=160); plt.show()
 
 # %% [markdown]
-# ## 5. Comunidades orbitais (Louvain)
+# A faixa de 450 a 500 km concentra a principal região de risco topológico. Ela abriga 37% dos objetos e 69% das arestas, com grau médio de 7,0, quase o dobro da média global. No topo do PageRank predominam satélites ativos em órbitas heliossíncronas próximas a 97° que cruzam continuamente os planos da Starlink. O maior grau da rede pertence ao SHIYAN-6 01, com 47 conjunções.
 #
-# O algoritmo de Louvain foi aplicado à rede ponderada. Para saber se a modularidade encontrada significa alguma coisa, comparamos com um modelo nulo de configuração (mesmos graus, ligações embaralhadas): redes esparsas produzem modularidade alta mesmo sem estrutura real.
+# Entre os objetos passivos, incapazes de manobrar, o principal **paciente zero** é o **COSMOS 1862**, registro NORAD 18152. Trata-se de um satélite soviético inativo lançado em 1987, a 466 km de altitude e 82,5° de inclinação, cujos 39 vizinhos são todos satélites ativos. Os demais candidatos seguem perfil semelhante, reunindo outros satélites inativos, detritos da colisão Cosmos 2251/Iridium 33 e estágios de foguete que cruzam essa camada.
+#
+# As métricas evidenciam papéis estruturais distintos. Grau, força e *k-core* são fortemente correlacionados, com coeficientes de Spearman entre 0,88 e 0,94, enquanto PageRank e intermediação divergem. No top 1% por PageRank, 88% dos nós são satélites ativos. Já no top 1% por intermediação, os detritos alcançam 44%. Mesmo com grau menor, suas órbitas excêntricas atravessam várias altitudes e funcionam como pontes entre camadas.
+
+# %% [markdown]
+# ### 3.3 Comunidades orbitais
 
 # %%
 comunidades = nx.community.louvain_communities(G, weight="weight", seed=SEMENTE)
@@ -412,21 +413,12 @@ ax[1].legend(frameon=False, markerscale=4, ncol=2, fontsize=8, loc="upper right"
 fig.tight_layout(); fig.savefig(FIG / "05_comunidades.png", dpi=160); plt.show()
 
 # %% [markdown]
-# **A estrutura de comunidades é real, e é orbital.** A modularidade é 0,69, contra 0,48 no modelo nulo. As 43 comunidades com 30 nós ou mais cobrem 73% da rede. A comunidade a que um nó pertence explica 72% da variância de altitude e 37% da de inclinação, e praticamente nada da orientação do plano (RAAN): as comunidades são **cascas de altitude**, não planos orbitais.
+# O algoritmo de Louvain identificou estrutura modular genuína na rede ponderada, com modularidade $Q = 0{,}692$ contra $0{,}477$ no modelo nulo de configuração. As 43 comunidades com 30 nós ou mais cobrem 73% do catálogo. A partição é regida pela mecânica orbital: a comunidade explica 72% da variância de altitude e 37% da inclinação, mas apenas 1% da orientação do plano orbital, medida pelo RAAN. Logo, as comunidades correspondem a **cascas de altitude**.
 #
-# Há dois regimes bem distintos:
-#
-# - **Camadas de megaconstelação** (C0–C4): cada uma com 1300 a 2200 nós, 97–98% satélites ativos, espessura de 0 a 3 km (!) em torno de 463–465 km (53°) e 483 km (43°). Grau médio perto de 9 nas de 53°. São as regiões mais densas da rede por larga margem.
-# - **Nuvens de lixo** (C5, C7, C9, C10, C11): 430 a 1100 nós, 70–80% detritos, entre 770 e 860 km e inclinação próxima de 99° — a faixa heliossíncrona onde estão os restos do Fengyun-1C (teste antissatélite de 2007) e de vários estágios de foguete. São cascas espessas (IQR de 110 a 200 km), com grau médio de 2,6 a 2,8 e cerca de 80% das arestas internas.
-#
-# Respondendo à pergunta: a densidade de conexões **não** é homogênea. Há um pico estreito e muito alto em 450–500 km e um platô largo e baixo em 750–900 km, com um vale entre eles. O primeiro é feito de satélites que manobram; o segundo, de objetos que não manobram e que vão continuar lá por séculos.
+# Emergem dois regimes opostos. O primeiro reúne **camadas de megaconstelações**, de C0 a C4, com 1.300 a 2.200 nós e 97% a 98% de satélites ativos. Essas camadas têm espessura de apenas 0 a 3 km em torno de 463 a 483 km, com grau médio próximo a 9 nas faixas de 53° e cerca de 5 nas de 43°. O segundo regime corresponde a **nuvens de detritos**, nas comunidades C5, C7 e C9 a C11, com cerca de 70% a 80% de detritos espaciais. Elas formam cascas espessas entre 770 e 860 km, com intervalo interquartil de 110 a 200 km, inclinação próxima a 99° e grau médio de 2,6 a 2,8. Essas nuvens associam-se sobretudo ao teste do Fengyun-1C e a estágios de foguete.
 
 # %% [markdown]
-# ## 6. Percolação, resiliência e a cascata de Kessler
-#
-# ### 6.1 Remoção de nós: falha aleatória × ataque dirigido
-#
-# Percolação clássica: removemos nós progressivamente e medimos a fração que resta na componente gigante. Aqui remover um nó tem interpretação direta — é tirar o objeto de órbita (reentrada, ou remoção ativa de detritos). Comparamos remoção aleatória com ataques dirigidos por grau, PageRank e intermediação, e com um cenário realista em que só objetos passivos podem ser removidos.
+# ### 3.4 Robustez e percolação
 
 # %%
 nos_lista = np.array(list(G.nodes))
@@ -478,19 +470,12 @@ k2 = (graus ** 2).mean()
 print(f"Critério de Molloy–Reed: <k²>/<k> = {k2 / k_med:.2f}  ->  f_c aleatório teórico = {100 * (1 - 1 / (k2 / k_med - 1)):.0f}%")
 
 # %% [markdown]
-# **A rede é robusta a falhas e não tem um ponto fraco evidente.** Sob remoção aleatória a componente gigante encolhe devagar e ainda existe com metade dos nós removidos (o critério de Molloy–Reed prevê colapso só em 89%). Os ataques dirigidos são mais eficientes, mas precisam de muito: 27% dos nós por grau, 40% por PageRank. Não existe o efeito das redes livres de escala, em que tirar 1–2% dos hubs desmonta tudo — porque aqui os hubs não são nós especiais, são *todos* os moradores de uma camada densa.
+# A análise de robustez mostra que a rede resiste bem a falhas aleatórias. A componente gigante persiste mesmo após a remoção de metade dos nós, em concordância com o limiar teórico de 89% previsto pelo critério de Molloy–Reed. Sob ataque dirigido, a fragmentação ocorre mais cedo, mas ainda exige remover uma parcela elevada da rede: 27% dos nós por grau, 40% por PageRank e 42% por intermediação. Isso confirma a ausência da fragilidade extrema típica de redes livres de escala, pois os hubs formam camadas densas inteiras em vez de poucos nós isolados.
 #
-# O PageRank é o melhor critério no começo (S cai de 0,74 para 0,41 com 10% removidos), o grau é o que colapsa a rede primeiro.
-#
-# **Remover só o lixo não desfaz a teia.** Na curva pontilhada, tirar os 7% de objetos passivos mais conectados derruba S para 0,44 — é o trecho mais eficiente de todas as curvas, porque os detritos são as pontes entre camadas. Mas daí em diante a curva estaciona em 0,38, mesmo depois de remover *todo* o lixo catalogado: o que sobra é a camada de satélites ativos, conectada por si só. Em termos práticos: a remoção ativa de detritos isolaria as camadas umas das outras, mas a proximidade dentro das megaconstelações só é controlada por coordenação e manobras.
+# No cenário realista de remoção ativa restrita a objetos passivos, retirar os passivos mais conectados, correspondentes a cerca de 7% de $N$, derruba a componente gigante rapidamente para 0,44 ao eliminar pontes entre camadas. Contudo, a curva estabiliza em 0,38 mesmo após a remoção de todos os objetos passivos catalogados. A camada de satélites ativos sustenta sua própria componente conectada.
 
 # %% [markdown]
-# ### 6.2 Fragmentação: o que acontece quando um nó é destruído?
-#
-# A proposta previa substituir um nó destruído por *k* nós com órbitas ligeiramente perturbadas. Fizemos isso fisicamente (`src/cascata.py`): o objeto é propagado até o instante da ruptura, cada fragmento recebe um impulso de direção aleatória e módulo log-normal (mediana de 80 m/s, ordem de grandeza típica de fragmentos rastreáveis), e os fragmentos são propagados por 24 h contra todo o catálogo, com o mesmo critério de aresta ($d_{\min} < 5$ km).
-#
-# - **Experimento A** — 40 objetos passivos de graus variados, 50 fragmentos cada: o grau na rede prevê o estrago da ruptura?
-# - **Experimento B** — o paciente zero, com até 200 fragmentos: como a rede muda?
+# ### 3.5 Fragmentação e cascata de Kessler
 
 # %%
 sats = satrecs_do_catalogo(nos.reset_index(drop=True))
@@ -586,22 +571,6 @@ display(resB.style.format({"fragmentos com ≥1 conjunção (%)": "{:.0f}", "ΔL
 print(f"Faixa de altitude dos objetos alcançados (5%–95%): {alt_alvos.quantile(.05):.0f}–{alt_alvos.quantile(.95):.0f} km "
       f"(pai a {nos.altitude_km[PZ]:.0f} km)")
 
-# %% [markdown]
-# **A centralidade prevê o alcance da fragmentação.** A correlação de Spearman entre o grau do objeto intacto e o número de objetos alcançados pela sua nuvem é 0,72 ($p \approx 10^{-7}$). Os cinco hubs testados alcançam de 360 a 450 objetos com 50 fragmentos; objetos de grau baixo em órbitas altas, menos de 50. A rede construída só com objetos intactos identifica corretamente onde uma ruptura seria pior — esse era o pressuposto da pergunta do "paciente zero", e ele se confirma.
-#
-# **Um nó vira centenas.** O COSMOS 1862 intacto tem 39 vizinhos. Com 50 fragmentos, a nuvem passa a menos de 5 km de 525 objetos em um dia; com 200 fragmentos, de 1579, dos quais 1457 são satélites ativos — 9% de todos os satélites em operação. Todos os fragmentos têm pelo menos uma conjunção. O crescimento é quase linear em *k* (um pouco menos, porque os alvos começam a se repetir).
-#
-# Cada fragmento, individualmente, tem menos conjunções que o objeto original (cerca de 13 contra 39): o impulso torna as órbitas excêntricas e os fragmentos passam só parte do tempo dentro da camada densa. O dano vem da multiplicação, não de cada pedaço.
-#
-# **A topologia global quase não muda.** A ruptura com 200 fragmentos acrescenta 5% de arestas e a componente gigante passa de 20 132 para 20 572 nós. Uma única fragmentação não leva a rede a nenhuma "degradação catastrófica de conectividade"; ela cria um hub local muito maior que qualquer um que existia. A nuvem também vaza: 90% dos alvos estão entre 460 e 572 km, uma faixa de mais de 100 km a partir de um objeto que ocupava uma camada de poucos quilômetros.
-
-# %% [markdown]
-# ### 6.3 Reação em cadeia: existe um ponto crítico?
-#
-# Para haver reação em cadeia, os fragmentos precisam atingir outros objetos, que se fragmentam por sua vez. Colisões reais exigem distâncias de metros, raras demais para aparecer em 24 h de simulação. Usamos então um **raio de impacto** $d_{hit}$ como parâmetro de controle: um objeto intacto é considerado atingido se um fragmento passar a menos de $d_{hit}$ com velocidade relativa acima de 1 km/s, e se rompe em $k = 100$ fragmentos no início do dia seguinte. Cada geração dura um dia, e os fragmentos antigos continuam em órbita.
-#
-# Isso é um processo de ramificação. O número de reprodução é $R = k \cdot A \cdot d_{hit}^2 \cdot T$, onde $A$ é a taxa de impactos por fragmento por km² de alvo por dia, medida na simulação. A cascata cresce se $R > 1$ e se extingue se $R < 1$.
-
 # %%
 K_C, GERACOES = 100, 4
 D_HITS = [0.1, 0.2, 0.5, 1.0]
@@ -621,7 +590,7 @@ casc["hits_por_frag"] = casc.atingidos / casc.fragmentos
 hv = cB[cB.v_rel >= 1.0]
 ds = np.logspace(np.log10(0.3), np.log10(5), 30)
 hits = np.array([(hv.d_min < d).sum() for d in ds]) / K_B                  # conjunções por fragmento, por dia
-A_fit = np.sum(hits * ds ** 2) / np.sum(ds ** 4)                             # hits ≈ A · d²
+A_fit = np.sum(hits * ds ** 2) / np.sum(ds ** 4)                           # hits ≈ A · d²
 d_crit = lambda k: 1 / np.sqrt(A_fit * k)
 
 fig, ax = plt.subplots(1, 3, figsize=(15, 4.2))
@@ -660,18 +629,12 @@ for k in [100, 1000]:
     print(f"  tempo até R = 1 com raio de 5 m e k = {k}: {1 / (k * A_fit * 0.005 ** 2):,.0f} dias")
 
 # %% [markdown]
-# **A taxa de impactos segue a lei esperada.** O número de impactos por fragmento cresce com $d_{hit}^2$, com $A \approx 0{,}52$ km⁻²·dia⁻¹ para a nuvem do COSMOS 1862. Isso fixa a fronteira crítica: para $k = 100$ e janela de um dia, o raio crítico é de cerca de **140 m**.
+# No Experimento A, simulamos 40 objetos passivos com 50 fragmentos cada. O grau pré-ruptura correlacionou-se fortemente com o número de objetos alcançados pela nuvem, atingindo Spearman $\rho = 0{,}72$. Esse resultado valida o uso do grau na rede intacta para identificar candidatos a paciente zero. No Experimento B, a ruptura do COSMOS 1862 amplia seu alcance de 39 vizinhos para 525 objetos com 50 fragmentos e **1.579 objetos** com 200 fragmentos. Desse total, 1.457 são satélites ativos, cerca de 9% da frota operacional. A nuvem espalha conjunções por mais de 100 km de altitude, entre 460 e 572 km. Ainda assim, uma ruptura isolada altera pouco a topologia global, acrescentando 5% de arestas e elevando a componente gigante de 20.132 para 20.572 nós.
 #
-# **A simulação de várias gerações reproduz a transição.** Com $d_{hit} = 100$ m (abaixo do crítico) a cascata destrói 5 objetos e se extingue na quarta geração. Com 200 m (logo acima) ela cresce devagar: 33 objetos em quatro dias. Com 500 m são 643 em três dias, e com 1 km, 1267 em dois — crescimento exponencial, em que cada geração multiplica a anterior. Uma mudança de fator 2 no raio separa um evento que se apaga sozinho de uma reação em cadeia: é o comportamento de limiar que define a Síndrome de Kessler.
-#
-# **E no mundo real?** Colisões físicas exigem raios de metros, não de centenas de metros. Extrapolando $R = k A d^2 T$ para um raio combinado de 5 m, uma nuvem de 1000 fragmentos nessa camada causaria cerca de 5 colisões secundárias por ano, se nenhum satélite manobrasse. O tempo para $R$ chegar a 1 é de aproximadamente 2 anos para $k = 100$ e de 2 a 3 meses para $k = 1000$. A cascata real, portanto, não se desenrola em dias: cada "geração" leva de meses a anos.
-#
-# Isso muda a leitura do resultado. A 466 km o arrasto atmosférico remove fragmentos em um prazo da mesma ordem (poucos anos), e os satélites ativos — que são quase todos os alvos ali — desviam. A camada das megaconstelações é a mais conectada da rede, mas também a que se limpa sozinha. Entre 750 e 900 km a densidade de conjunções é menor, porém os fragmentos ficam em órbita por séculos e os alvos são lixo que não manobra: é lá que o produto $R$ acumulado no tempo é mais preocupante. A topologia de um dia mostra **onde** a cascata começaria mais rápido; **onde ela se sustentaria** depende também do tempo de permanência em órbita, que este modelo não inclui.
+# Na simulação multigeracional do Experimento C, a taxa de impactos por fragmento segue a dependência quadrática esperada do raio de impacto, com taxa ajustada $A \approx 0{,}52\text{ km}^{-2}\cdot\text{dia}^{-1}$. Modelando o processo de ramificação pelo número de reprodução $R = k A d_{\text{hit}}^2 T$, obtém-se um **raio crítico de aproximadamente 139 m** para $k = 100$ fragmentos por ruptura em uma janela de um dia. A simulação reproduz essa transição de limiar. Com raio de 100 m, a cascata se extingue após destruir 5 objetos. Acima do limiar, ela cresce exponencialmente, atingindo 33 objetos em quatro dias para 200 m, 643 em três dias para 500 m e 1.267 em dois dias para 1 km. Ao extrapolar $R$ para um raio físico combinado de 5 m, sem manobras evasivas, uma nuvem de 1.000 fragmentos geraria cerca de 4,7 colisões secundárias por ano. Nessa escala física, o tempo para alcançar $R = 1$ passa a meses ou anos, chegando a cerca de 2 anos para 100 fragmentos e 77 dias para 1.000 fragmentos.
 
 # %% [markdown]
-# ## 7. Assortatividade: o risco se mistura ou se segrega?
-#
-# O coeficiente de assortatividade de Newman mede se as arestas ligam nós parecidos ($r > 0$) ou diferentes ($r < 0$). Para atributos categóricos, comparamos com um nulo em que os rótulos são embaralhados entre os nós. As matrizes de mistura mostram a razão entre o número de arestas observado entre dois grupos e o esperado se as ligações fossem ao acaso, dados os graus.
+# ### 3.6 Assortatividade e segregação de risco
 
 # %%
 def assort_categ(rot_i, rot_j):
@@ -767,42 +730,42 @@ print(f"Eventos de fragmentação: participação nas conjunções lixo–ativo:
       ", ".join(f"{o} {100 * v:.0f}%" for o, v in expo_df.origem.value_counts(normalize=True).head(4).items()))
 
 # %% [markdown]
-# **O risco é fortemente segregado.** Todos os atributos categóricos são assortativos, com z-scores acima de 90. Os mais fortes são faixa de altitude (0,75) e status operacional (0,68); país é o mais fraco (0,24). A assortatividade de altitude como variável contínua é 0,96 — esperado, já que dois objetos só se encontram se compartilham altitude, e é ela que arrasta as demais: objetos do mesmo tipo, época e dono tendem a estar na mesma camada.
+# Todos os atributos categóricos exibem assortatividade positiva estatisticamente significativa, com escores $z$ superiores a 90. Os valores mais altos ocorrem para faixa de altitude, com 0,75, e status operacional, com 0,68, enquanto país apresenta o menor valor, de 0,24. Como variável contínua, a altitude atinge 0,96 e induz a segregação dos demais atributos. Há duas exceções relevantes: o grau é neutro, com 0,002, e a inclinação é disassortativa, com $-0{,}18$, pois as conjunções ocorrem no cruzamento entre planos distintos.
 #
-# Duas exceções reveladoras:
-# - **Grau: $r = 0{,}002$.** Hubs não se ligam preferencialmente a hubs nem a nós periféricos.
-# - **Inclinação: $r = -0{,}18$.** A rede é *dis*assortativa em inclinação: conjunções acontecem entre objetos de planos diferentes, que se cruzam em ângulo — o que também explica as velocidades relativas altas.
-#
-# **Ativos encontram ativos; lixo encontra lixo.** 71% das arestas ligam dois satélites ativos (1,2× o esperado) e 13% ligam dois detritos (3,6× o esperado). Arestas entre satélite ativo e detrito são só 8% do total, um quarto do que o acaso daria. Sozinha, a Starlink responde por 52% das arestas da rede (pares Starlink–Starlink), e 72% das arestas têm ao menos um Starlink.
-#
-# **Mas a exposição ao lixo é muito desigual entre constelações.** Por 1000 satélites, a Starlink tem 156 conjunções diárias com lixo; a Qianfan tem 1022, a Kuiper 801 e os satélites fora de constelações 730. A diferença é de altitude: a Starlink opera abaixo das grandes nuvens de detritos, as outras estão mais perto ou dentro delas. A última matriz responde à pergunta da proposta sobre eventos específicos:
-# - o **Fengyun-1C** (teste antissatélite chinês de 2007) é a maior fonte isolada, com 15% de todas as conjunções lixo–ativo, e atinge sobretudo constelações chinesas (Qianfan, Yaogan) e a Kuiper;
-# - os fragmentos de estágios **CZ-6A** (lançados em 2022 e 2024 e rompidos em órbita) vêm logo atrás, com 14%;
-# - a **OneWeb**, a 1200 km, quase não vê Fengyun nem CZ-6A; o lixo dela é outro: estágios soviéticos SL-14 e americanos Delta 1, das décadas de 1960–80.
-#
-# Por país, objetos chineses e russos/soviéticos se encontram entre si 2,5× mais que o esperado (dividem a faixa de 700–900 km), e ambos encontram objetos dos EUA cerca de metade do esperado. O par UK–UK (64×) é a OneWeb cruzando seus próprios planos perto dos polos.
+# Consequentemente, satélites ativos encontram sobretudo outros satélites ativos, somando 71% das arestas, dos quais 52% são pares Starlink–Starlink. Detritos encontram detritos em 13% das arestas, valor 3,6 vezes superior ao esperado ao acaso. Restam apenas 8% para pares ativo–detrito, valor correspondente à soma das duas entradas simétricas da matriz e próximo de um quarto do esperado. Apesar dessa segregação, a exposição ao lixo espacial, somando detritos e corpos de foguete por 1.000 satélites, varia cerca de sete vezes entre as principais constelações. Planet e Starlink registram 145 e 156 conjunções diárias por operar abaixo das nuvens principais, contra 801 na Kuiper e 1.022 na Qianfan. O teste antissatélite do **Fengyun-1C**, com 15%, e estágios do **CZ-6A**, com 14%, lideram as conjunções lixo–ativo. Já a OneWeb, a 1.200 km, enfrenta sobretudo estágios legados SL-14 e Delta 1.
 
 # %% [markdown]
-# ## 8. Visualização e exportação da rede
+# ### 3.7 Discussão integrada
+#
+# Em conjunto, as descobertas indicam que o risco orbital é estrutural e organizado em camadas, não concentrado em objetos isolados. Embora os detritos apresentem grau médio mais baixo, suas órbitas excêntricas conectam cascas distintas. Assim, a remoção ativa de lixo atua principalmente no isolamento entre camadas e ajuda a limitar cascatas, enquanto o congestionamento nas megaconstelações exige coordenação e manobras entre operadores. Por fim, a topologia de 24 horas aponta a altitude em que uma cascata iniciaria mais rápido, na camada de 465 km. O risco duradouro, porém, depende do tempo de residência orbital. A 465 km, o arrasto limpa fragmentos em poucos anos e os satélites ativos manobram. Entre 750 e 900 km, por outro lado, os detritos permanecem em órbita por séculos sem capacidade de manobra.
 
-# %%
-# Vizinhança de 2 saltos do paciente zero (limitada aos vizinhos de maior risco)
-ego1 = sorted(G[PZ], key=lambda v: -G[PZ][v]["weight"])
-ego2 = {v for u in ego1 for v in sorted(G[u], key=lambda v: -G[u][v]["weight"])[:6]}
-H = G.subgraph({PZ, *ego1, *ego2})
-pos = nx.spring_layout(H, seed=SEMENTE, k=0.25, iterations=150, weight=None)
-fig, ax = plt.subplots(figsize=(9.5, 7.5))
-larg = np.array([H[u][v]["weight"] for u, v in H.edges])
-nx.draw_networkx_edges(H, pos, ax=ax, width=0.4 + 1.8 * np.clip(larg / 2, 0, 1), edge_color="#9aa3b5", alpha=0.6)
-for c in CLASSES:
-    nn = [n for n in H if H.nodes[n]["classe"] == c and n != PZ]
-    nx.draw_networkx_nodes(H, pos, nodelist=nn, node_size=[18 + 6 * H.degree(n) for n in nn],
-                           node_color=CORES[c], label=c, ax=ax, linewidths=0.3, edgecolors="w")
-nx.draw_networkx_nodes(H, pos, nodelist=[PZ], node_size=420, node_shape="*", node_color="k", ax=ax)
-ax.annotate(nos.nome[PZ], pos[PZ], xytext=(10, 10), textcoords="offset points", weight="bold")
-ax.legend(frameon=False, loc="lower left"); ax.axis("off")
-ax.set_title(f"Vizinhança de {nos.nome[PZ]}: {H.number_of_nodes()} nós, {H.number_of_edges()} arestas (aresta mais grossa = mais perto)")
-fig.tight_layout(); fig.savefig(FIG / "10_ego_paciente_zero.png", dpi=160); plt.show()
+# %% [markdown]
+# ## 4. Limitações e Conclusão
+#
+# ### 4.1 Limitações
+#
+# O presente estudo possui quatro limitações principais:
+#
+# 1. **Precisão e janela temporal:** os TLEs apresentam erro posicional da ordem de 1 km e a análise cobre apenas um dia, de 14 a 15/11/2026. Por isso, as arestas medem compartilhamento de espaço, não probabilidade calibrada de colisão.
+# 2. **Manobras evasivas:** desvios operacionais de satélites ativos não constam nos dados, o que superestima o risco real em pares entre satélites ativos.
+# 3. **Cobertura do catálogo:** apenas objetos rastreados acima de 10 cm com TLE público foram incluídos, ficando de fora detritos subcatalogados entre 1 e 10 cm e objetos sem efemérides públicas.
+# 4. **Simplificação física:** o modelo de fragmentação desconsidera massa, área e arrasto atmosférico, e a extrapolação para raios métricos pressupõe validade contínua da lei quadrática $\propto d^2$.
+#
+# ### 4.2 Conclusão
+#
+# A modelagem da órbita baixa como uma rede de 27.216 nós e 50.676 arestas responde às quatro questões propostas:
+#
+# 1. **Foco do risco e paciente zero:** o risco concentra-se na faixa de 450 a 500 km, que reúne 69% das arestas, tendo o satélite inativo **COSMOS 1862** como principal paciente zero passivo. Além disso, o grau na rede prevê o alcance da nuvem de fragmentos, com $\rho = 0{,}72$.
+# 2. **Comunidades orbitais:** as comunidades da rede, com $Q = 0{,}69$, correspondem a cascas reais de altitude, separando megaconstelações densas de nuvens espessas de lixo.
+# 3. **Reação em cadeia:** a cascata exibe transição crítica clara segundo $R = k A d_{\text{hit}}^2 T = 1$, com raio crítico de impacto próximo a 139 m em um dia para 100 fragmentos. Em condições reais, contudo, a dinâmica ocorre em escalas de meses a anos.
+# 4. **Segregação do risco:** o risco segrega-se fortemente por altitude, gerando exposições muito desiguais ao lixo entre as constelações.
+#
+# Como a rede não é livre de escala e só colapsa após a remoção de mais de um quarto dos nós, remover poucos hubs não resolve o problema. Mitigar a Síndrome de Kessler exige combinar a remoção seletiva de detritos-ponte com a gestão coordenada nas camadas mais congestionadas.
+
+# %% [markdown]
+# ## Apêndice: Exportação de artefatos
+#
+# A célula final exporta a rede enriquecida com métricas para o Gephi em `data/processed/rede_lixo_espacial.gexf`, a tabela de atributos dos nós em `data/processed/nos_metricas.csv` e a visualização interativa da vizinhança do paciente zero em `figures/rede_paciente_zero.html`.
 
 # %%
 # Exportação: rede completa para o Gephi (GEXF) e vizinhança interativa (pyvis)
@@ -823,19 +786,3 @@ for u, v, d in H.edges(data=True):
 net.barnes_hut(gravity=-4000, spring_length=90)
 Path(FIG / "rede_paciente_zero.html").write_text(net.generate_html(), encoding="utf-8")
 print("Arquivos gerados: data/processed/rede_lixo_espacial.gexf, data/processed/nos_metricas.csv, figures/rede_paciente_zero.html")
-
-# %% [markdown]
-# ## 9. Conclusão
-#
-# Construímos, com dados públicos, a rede de proximidade de todos os 27 216 objetos catalogados em órbita baixa com elementos orbitais disponíveis, e 50 676 conjunções abaixo de 5 km em um único dia.
-#
-# 1. **Paciente zero.** Os hubs de risco não estão espalhados: concentram-se na camada de 450–500 km, que tem 37% dos objetos e 69% das conjunções. Entre os objetos que não manobram, o mais central é o satélite inativo COSMOS 1862, com 39 satélites ativos na vizinhança. A simulação de fragmentação confirma que o grau na rede prevê o alcance de uma ruptura (ρ = 0,72).
-# 2. **Comunidades.** A rede tem estrutura modular real (Q = 0,69 contra 0,48 do modelo nulo), organizada em cascas de altitude. Há dois regimes: camadas finíssimas e densas de megaconstelações, e nuvens espessas de lixo entre 750 e 900 km.
-# 3. **Cascata.** Uma única ruptura não degrada a conectividade global; ela multiplica o alcance local — de 39 para mais de 1500 objetos no caso do paciente zero com 200 fragmentos. A reação em cadeia tem um ponto crítico bem definido, $R = k A d^2 T = 1$. Na camada mais densa, com 100 fragmentos por ruptura e gerações de um dia, o raio de impacto crítico é de ~140 m; abaixo dele a cascata se extingue, acima cresce exponencialmente. Com raios de colisão reais, cada geração leva de meses a anos.
-# 4. **Assortatividade.** O risco é segregado por altitude e, por consequência, por status, tipo e constelação. Satélites ativos se aproximam sobretudo de outros satélites ativos; a exposição ao lixo depende da altitude de operação e varia quase sete vezes entre constelações.
-#
-# A rede não é livre de escala e resiste tanto a falhas aleatórias quanto a ataques dirigidos: é preciso remover mais de um quarto dos nós para desmontá-la. A consequência prática é que não há um punhado de objetos cuja remoção resolveria o problema. Remover os detritos mais conectados isola as camadas entre si — o que limita a propagação de uma cascata —, mas o congestionamento dentro da camada das megaconstelações é de outra natureza e depende de coordenação entre operadores.
-#
-# **Limitações.** (i) TLEs têm precisão de ~1 km e a janela é de um único dia: as arestas medem compartilhamento de espaço, não probabilidade de colisão calibrada. (ii) Satélites ativos manobram, e a maior parte das arestas da rede é entre eles; o risco real desses pares é menor que o topológico. (iii) Só entram objetos catalogados (acima de ~10 cm) e com TLE público; a população de 1 a 10 cm, estimada em mais de um milhão, é letal e invisível aqui. (iv) O modelo de fragmentação é simplificado (sem massa nem área dos fragmentos, sem decaimento por arrasto), e a extrapolação para raios de colisão reais supõe que a taxa continua proporcional a $d^2$ três ordens de grandeza abaixo do que foi simulado.
-#
-# **Ferramentas.** Python com `sgp4` (propagação), `scipy` (k-d tree), `pandas`, `NetworkX` (métricas e Louvain), `matplotlib` e `pyvis`. A biblioteca `skyfield`, citada na proposta, não foi necessária: ela usa o mesmo `sgp4` internamente e a versão vetorizada direta é muito mais rápida. A rede completa está exportada em GEXF para o Gephi.
