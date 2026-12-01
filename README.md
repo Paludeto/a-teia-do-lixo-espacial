@@ -86,7 +86,7 @@ flowchart LR
 ## Project Structure
 
 ```text
-a-teia-do-lixo-espacial/
+space-debris-network/
 ├── data/
 │   └── raw/                    # Frozen CelesTrak snapshot (TLE + SATCAT), 2026-11-14
 ├── docs/
@@ -115,8 +115,8 @@ a-teia-do-lixo-espacial/
 ### Installation
 
 ```bash
-git clone https://github.com/Paludeto/a-teia-do-lixo-espacial.git
-cd a-teia-do-lixo-espacial
+git clone https://github.com/Paludeto/space-debris-network.git
+cd space-debris-network
 
 python -m venv .venv
 # Windows (PowerShell):
