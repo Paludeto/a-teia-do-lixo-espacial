@@ -4,9 +4,4 @@ scipy>=1.13
 networkx>=3.3
 sgp4>=2.23
 matplotlib>=3.9
-pyvis>=0.3.2
 requests>=2.31
-jupyter
-nbformat
-nbconvert
-ipykernel

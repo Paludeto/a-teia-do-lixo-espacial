@@ -16,3 +16,7 @@ env/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Generated outputs (rebuilt by src/construir_rede.py and src/analise.py)
+data/processed/
+figures/

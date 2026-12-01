@@ -88,24 +88,16 @@ flowchart LR
 ```text
 a-teia-do-lixo-espacial/
 ├── data/
-│   ├── raw/                    # Retrato congelado do CelesTrak (TLE + SATCAT), 14/11/2026
-│   └── processed/              # Nós, conjunções, caches das simulações e rede em GEXF
+│   └── raw/                    # Retrato congelado do CelesTrak (TLE + SATCAT), 14/11/2026
 ├── docs/
-│   ├── images/                 # Figuras de destaque deste README
-│   ├── relatorio.pdf           # Relatório escrito
-│   └── slides/
-│       ├── apresentacao-final.pdf / .pptx   # Apresentação final
-│       ├── notas-do-apresentador.md         # Notas do apresentador
-│       └── deck/                            # Fontes editáveis dos slides
-├── figures/                    # Figuras geradas pelo notebook
+│   ├── images/                 # Figuras exibidas neste README
+│   └── relatorio.pdf           # Relatório escrito
 ├── src/
 │   ├── coleta.py               # Download do CelesTrak, filtro LEO e enriquecimento dos nós
 │   ├── conjuncoes.py           # Propagação SGP4 vetorizada e triagem de conjunções
-│   ├── construir_rede.py       # Pipeline que gera nos.csv e conjuncoes.csv
+│   ├── construir_rede.py       # Etapa 1: constrói a rede (nós + conjunções)
 │   ├── cascata.py              # Modelo de fragmentação e simulação da cascata
-│   ├── relatorio_celulas.py    # Fonte do notebook (texto + análises)
-│   └── gerar_notebook.py       # Monta relatorio.ipynb a partir do arquivo acima
-├── relatorio.ipynb             # Notebook do relatório, já executado
+│   └── analise.py              # Etapa 2: todas as análises, simulações e figuras
 ├── requirements.txt
 ├── README.md                   # Documentação em inglês (padrão)
 ├── README.pt-BR.md             # Documentação em português
@@ -141,14 +133,13 @@ pip install -r requirements.txt
 # 1. Constrói a rede: catálogo + propagação SGP4 + triagem de conjunções (~2 min)
 python src/construir_rede.py
 
-# 2. Monta e executa o notebook do relatório (centralidades, comunidades, simulações)
-python src/gerar_notebook.py
-jupyter nbconvert --to notebook --execute relatorio.ipynb --output relatorio.ipynb --ExecutePreprocessor.timeout=3600
+# 2. Roda todas as análises e simulações, imprime as tabelas e salva as figuras
+python src/analise.py
 ```
 
-O retrato do CelesTrak em `data/raw/` **não é baixado de novo** se já existir, o que mantém os resultados reprodutíveis (os TLEs mudam várias vezes por dia). Para refazer o estudo com dados atuais, apague `data/raw/` e `data/processed/` e ajuste `EPOCA_REF` em `src/construir_rede.py`. Os resultados de fragmentação e cascata também ficam em cache em `data/processed/`; apague `frag_*.csv` e `cascata_*.csv` para simular de novo.
+A etapa 1 grava os nós e as conjunções em `data/processed/`. A etapa 2 imprime todas as tabelas no terminal, salva as figuras em `figures/` e grava em `data/processed/` os resultados das simulações, as métricas por nó (`nos_metricas.csv`) e a rede completa para o [Gephi](https://gephi.org/) (`rede_lixo_espacial.gexf`). As duas pastas são geradas e não ficam no Git. Os resultados estão discutidos em [`docs/relatorio.pdf`](docs/relatorio.pdf).
 
-A rede completa, com todos os atributos e métricas, é exportada para `data/processed/rede_lixo_espacial.gexf` e pode ser aberta diretamente no [Gephi](https://gephi.org/).
+O retrato do CelesTrak em `data/raw/` **não é baixado de novo** se já existir, o que mantém os resultados reprodutíveis (os TLEs mudam várias vezes por dia). Para refazer o estudo com dados atuais, apague `data/raw/` e ajuste `EPOCA_REF` em `src/construir_rede.py`. As simulações de fragmentação e cascata ficam em cache em `data/processed/` depois da primeira execução; apague `frag_*.csv` e `cascata_*.csv` para simular de novo.
 
 ---
 
