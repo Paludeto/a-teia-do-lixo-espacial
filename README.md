@@ -24,7 +24,7 @@
 
 Low Earth Orbit (LEO) is crowded with active satellites, dead satellites, spent rocket stages and fragments from past explosions and collisions, all moving at more than 27,000 km/h. In 1978, Donald Kessler showed that above a critical density each collision produces enough fragments to cause new collisions — a chain reaction known as the **Kessler Syndrome**.
 
-This repository treats the problem as a **network**. Every catalogued object in LEO is a node, and two objects are linked when they pass within **5 km** of each other during a 24-hour window. The project was developed for the **Network Science** course (*Ciência das Redes*) at **UTFPR – Curitiba**, taught by Prof. Ricardo Lüders.
+This repository treats the problem as a **network**. Every catalogued object in LEO is a node, and two objects are linked when they pass within **5 km** of each other during a 24-hour window. The project was developed for the **Network Science** course (*Ciência das Redes*) at **UTFPR – Apucarana**, taught by Prof. Ricardo Lüders.
 
 The study answers four questions:
 

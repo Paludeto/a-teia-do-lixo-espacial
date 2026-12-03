@@ -24,7 +24,7 @@
 
 A órbita baixa da Terra (LEO) está lotada de satélites ativos, satélites mortos, estágios de foguete e fragmentos de explosões e colisões anteriores, todos a mais de 27.000 km/h. Em 1978, Donald Kessler mostrou que, acima de uma densidade crítica, cada colisão gera fragmentos suficientes para causar novas colisões — uma reação em cadeia conhecida como **Síndrome de Kessler**.
 
-Este repositório trata o problema como uma **rede**. Cada objeto catalogado em LEO é um nó, e dois objetos são ligados quando passam a menos de **5 km** um do outro numa janela de 24 horas. O projeto foi desenvolvido para a disciplina de **Ciência das Redes** da **UTFPR – Curitiba**, ministrada pelo Prof. Ricardo Lüders.
+Este repositório trata o problema como uma **rede**. Cada objeto catalogado em LEO é um nó, e dois objetos são ligados quando passam a menos de **5 km** um do outro numa janela de 24 horas. O projeto foi desenvolvido para a disciplina de **Ciência das Redes** da **UTFPR – Apucarana**, ministrada pelo Prof. Ricardo Lüders.
 
 O estudo responde a quatro perguntas:
 
